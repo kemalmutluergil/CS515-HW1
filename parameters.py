@@ -1,38 +1,100 @@
+"""Command-line argument parsing and default configurations for CS515 HW1a.
+
+Provides :func:`get_args` for CLI parsing, along with
+:func:`default_model_cfg` and :func:`default_train_cfg` that return the
+baseline dataclass instances used by the sweep runner.
+"""
+
 import argparse
+from typing import List
+
+from models.MLP import MLPConfig
+from train import TrainConfig
+
+# All available sweep names — kept here so the CLI and registry stay in sync.
+SWEEP_NAMES: List[str] = [
+    "A_training",
+    "B_architecture",
+    "C_activations",
+    "D_dropout",
+    "E_batchnorm",
+    "F_regularization",
+]
 
 
-def get_params():
-    parser = argparse.ArgumentParser(description="MLP on MNIST")
-    parser.add_argument("--mode",      choices=["train", "test", "both"], default="both")
-    parser.add_argument("--epochs",    type=int,   default=10)
-    parser.add_argument("--lr",        type=float, default=1e-3)
-    parser.add_argument("--device",    type=str,   default="cpu")
-    parser.add_argument("--batch_size",type=int,   default=64)
-    args = parser.parse_args()
+def get_args() -> argparse.Namespace:
+    """Parse command-line arguments for the sweep runner.
 
-    return {
-        # Data
-        "data_dir":     "./data",
-        "num_workers":  2,
+    Returns:
+        Parsed :class:`argparse.Namespace` with ``sweep``, ``epochs``,
+        and ``output`` attributes.
+    """
+    parser = argparse.ArgumentParser(
+        description="CS515 HW1a – MNIST MLP Hyperparameter Sweep",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Available sweeps: " + ", ".join(SWEEP_NAMES) + ", all",
+    )
+    parser.add_argument(
+        "--sweep",
+        type=str,
+        default="all",
+        choices=SWEEP_NAMES + ["all"],
+        help="Which sweep to run (default: all).",
+    )
+    parser.add_argument(
+        "--epochs", type=int, default=50,
+        help="Max training epochs per configuration (default: 50).",
+    )
+    parser.add_argument(
+        "--output", type=str, default="sweep_results.csv",
+        help="Output CSV path (default: sweep_results.csv).",
+    )
+    return parser.parse_args()
 
-        # Model
-        "input_size":   784,        # 28x28
-        "hidden_sizes": [512, 256, 128],
-        "num_classes":  10,
-        "dropout":      0.3,
 
-        # Training
-        "epochs":        args.epochs,
-        "batch_size":    args.batch_size,
-        "learning_rate": args.lr,
-        "weight_decay":  1e-4,
+def default_model_cfg() -> MLPConfig:
+    """Return the **baseline** model configuration.
 
-        # Misc
-        "seed":         42,
-        "device":       args.device,
-        "save_path":    "best_model.pth",
-        "log_interval": 100,        # print every N batches
+    Baseline: 2 hidden layers of width 128, ReLU, no BN, no dropout.
 
-        # CLI
-        "mode":         args.mode,
-    }
+    Returns:
+        :class:`MLPConfig` with the baseline architecture.
+    """
+    return MLPConfig(
+        input_size=784,
+        hidden_sizes=[128, 128],
+        num_classes=10,
+        activation="relu",
+        use_batchnorm=False,
+        bn_before_act=True,
+        dropout=0.0,
+    )
+
+
+def default_train_cfg(epochs: int = 50) -> TrainConfig:
+    """Return the **baseline** training configuration.
+
+    Baseline: Adam, lr=1e-3, no scheduler, no regularisation,
+    early stopping with patience=5 monitoring validation loss.
+
+    Args:
+        epochs: Maximum number of training epochs.
+
+    Returns:
+        :class:`TrainConfig` with the baseline training hyper-parameters.
+    """
+    return TrainConfig(
+        data_dir="./data",
+        num_workers=2,
+        batch_size=64,
+        epochs=epochs,
+        learning_rate=1e-3,
+        optimizer="adam",
+        scheduler="none",
+        reg_type="none",
+        reg_coeff=0.0,
+        patience=5,
+        save_path="best_model.pth",
+        log_interval=100,
+        seed=42,
+    )
