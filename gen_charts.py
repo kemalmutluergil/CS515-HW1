@@ -43,9 +43,7 @@ def get_loss_from_log(log_path, target_experiment="lr=0.001 sched=reduce_on_plat
                     
     return train_loss, val_loss
 
-# Extract the loss arrays dynamically from your new log file
-# NOTE: Change the target_experiment string if your baseline label differs!
-train_loss, val_loss = get_loss_from_log('run2.log', target_experiment="lr=0.001 sched=reduce_on_plateau")
+train_loss, val_loss = get_loss_from_log('run2.log', target_experiment="lr=0.001 sched=none")
 
 # If the log parser failed to find it, fallback to default to prevent crashing
 if not train_loss:
